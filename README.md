@@ -2,7 +2,9 @@
 
 <div align="center"><img alt="巡检与部署" src="https://github.com/GPDdev/status.hachile.org/actions/workflows/status.yml/badge.svg"><img alt="许可证 MIT" src="https://img.shields.io/badge/license-MIT-green"><img alt="站群版本 1.16" src="https://img.shields.io/badge/launch-v1.16-blue"><img alt="Python 和 JavaScript" src="https://img.shields.io/badge/language-Python%20%2F%20JavaScript-lightgrey"></div>
 
-在 [status.hachile.org](https://status.hachile.org/) 查看 Hachile 公开站点的访问情况、检查时间和故障记录，也可以从树形目录访问各站，阅读 Hachile 宗旨与完整更新日志。
+在 [status.hachile.org](https://status.hachile.org/) 按名称或域名查找 Hachile 公开站点，按状态筛选，查看最近检查时间和故障记录。站点目录、项目宗旨与完整更新日志可从顶部导航打开。
+
+点按站点旁的色条，可逐次查看最近 24 次检查的时间与结果。最右侧是最近一次检查，绿色代表可访问，红色代表异常，灰色代表该轮没有记录。各轮间隔可能不同。
 
 [检查口径](#检查口径) / [本地运行](#本地运行) / [目录与历史维护](#目录与历史维护) / [数据接口](#数据接口) / [许可证](#许可证)
 
@@ -31,7 +33,7 @@ python -m unittest discover -s tests
 
 ## 目录与历史维护
 
-树形目录、宗旨、更新日志的来源是 [Site 仓库](https://github.com/GPDdev/site.hachile.org)。每次发布会读取该仓库的最新内容，在状态页目录中同时列出 Site 自身，再从目录提取巡检目标。新增公开站点时，在来源目录添加入口即可。可使用 Node.js 22 在本地预览同步后的页面。
+站点目录、宗旨、更新日志的来源是 [Site 仓库](https://github.com/GPDdev/site.hachile.org)。每次发布会读取该仓库的最新内容，在状态页目录中同时列出 Site 自身，再从目录提取巡检目标。新增公开站点时，在来源目录添加入口即可。可使用 Node.js 22 在本地预览同步后的页面。
 
 ```sh
 node scripts/sync-showcase.mjs ../site.hachile.org/index.html
@@ -41,7 +43,7 @@ node scripts/sync-showcase.mjs ../site.hachile.org/index.html
 
 ## 数据接口
 
-公开地址为 [data/status.json](https://status.hachile.org/data/status.json)。JSON 中的时间使用 UTC。
+最新检查和故障记录保存在 [data/status.json](https://status.hachile.org/data/status.json)。JSON 中的时间使用 UTC。
 
 | 字段 | 含义 |
 | --- | --- |
@@ -50,6 +52,8 @@ node scripts/sync-showcase.mjs ../site.hachile.org/index.html
 | `sites` | 各站名称、URL、状态、检查时间、HTTP 状态码和异常说明 |
 | `incidents` | 故障站点、首次发现时间、恢复时间和原因，恢复时间为空表示尚未观测到恢复 |
 
+[data/history.json](https://status.hachile.org/data/history.json) 的 `checks` 数组按时间从早到晚排列。每项包含检查完成时间 `checkedAt` 和按网址索引的 `results`，取值为 `up` 或 `down`。部署时，`scripts/check_history.py` 从 `monitor-data` 最近 24 次提交导出历史。首次部署或历史不可用时，页面仍会展示最新快照。
+
 ## 许可证
 
-采用 [MIT License](LICENSE)。树形展示及插画沿用 The Hachile Project 的 MIT 授权。
+采用 [MIT License](LICENSE)。同步内容沿用 The Hachile Project 的 MIT 授权。

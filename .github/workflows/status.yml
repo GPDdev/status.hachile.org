@@ -68,6 +68,12 @@ jobs:
             git -C .monitor-state push origin HEAD:refs/heads/monitor-data
           fi
 
+      - name: Export the latest monitoring history
+        continue-on-error: true
+        run: |
+          git fetch --depth=24 origin refs/heads/monitor-data
+          python3 scripts/check_history.py --repo .monitor-state --output data/history.json
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
@@ -77,6 +83,11 @@ jobs:
           cp index.html style.css .pages/
           cp -R assets .pages/assets
           cp data/status.json .pages/data/status.json
+          if [ -f data/history.json ]; then
+            cp data/history.json .pages/data/history.json
+          else
+            printf '%s\n' '{"checks":[]}' > .pages/data/history.json
+          fi
 
       - name: Upload Pages site
         uses: actions/upload-pages-artifact@v3

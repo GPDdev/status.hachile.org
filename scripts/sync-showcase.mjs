@@ -35,14 +35,35 @@ function statusDirectory(original) {
     if (!branch.includes('</ul>')) throw new Error('Missing project list');
     directory = directory.slice(0, start) + branch.replace(/^[ \t]*<\/ul>/m, match => entry + '\n' + match) + directory.slice(end);
   }
-  const count = [...directory.matchAll(/<a class="site-link" href="/g)].length;
-  return directory.replace(/\d+ 个站点，/, `${count} 个站点，`)
-    .replace(/<p class="directory-note">[\s\S]*?<\/p>/, '<p class="directory-note">站群目录同步自 <a href="https://site.hachile.org/">site.hachile.org</a>。</p>');
+  const groups = [...directory.matchAll(/<h3 id="(branch-[\w-]+)-title">([^<]+)<\/h3>/g)];
+  if (!groups.length) throw new Error('The public directory contains no categories');
+  const nav = groups.map(([, id, label]) => `<a href="#${id}">${label}</a>`).join('');
+  return directory
+    .replace(/<header class="section-heading">[\s\S]*?<\/header>/,
+      `<h2 id="directory-title">站点目录</h2>\n      <nav class="category-links" aria-label="站点分类">${nav}</nav>`)
+    .replace(/<header class="branch-heading">[\s\S]*?(<h3[^>]*>.*?<\/h3>)[\s\S]*?<\/header>/g, '$1')
+    .replace(/<p class="directory-note">[\s\S]*?<\/p>/, '<p class="directory-note">目录来源于 <a href="https://site.hachile.org/">The Hachile Project</a></p>');
+}
+
+// Import the original writing and links, with the status page's own navigation.
+function showcaseSection(id, section) {
+  if (id === 'directory') return statusDirectory(section);
+  if (id === 'purpose') {
+    return section.replace(/<header class="purpose-heading">[\s\S]*?<\/header>/,
+      '<h2 id="purpose-title">关于 Hachile</h2>');
+  }
+  return section
+    .replace(/<header class="section-heading">[\s\S]*?<\/header>/, '<h2 id="changelog-title">更新日志</h2>')
+    .replace(/<summary>[\s\S]*?<\/summary>/, '<summary>更早的更新记录</summary>');
 }
 
 for (const id of ['directory', 'purpose', 'changelog']) {
   const [start, end] = sectionRange(page, id);
   const original = source.slice(...sectionRange(source, id));
-  page = page.slice(0, start) + (id === 'directory' ? statusDirectory(original) : original) + page.slice(end);
+  const section = showcaseSection(id, original);
+  if (!section.includes(`id="${id}-title"`) || section.includes('class="section-kicker"')) {
+    throw new Error(`Unexpected Site markup in #${id}`);
+  }
+  page = page.slice(0, start) + section + page.slice(end);
 }
 await writeFile(pagePath, page);
