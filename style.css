@@ -74,7 +74,8 @@ button:disabled { cursor: progress; }
 .portal-link { gap: 5px; margin-left: auto; color: #415470; min-height: 44px; font-weight: 520; font-size: 14px; }
 .portal-link .icon { width: 16px; }
 main { min-height: calc(100vh - 222px); }
-main > section { margin-top: 34px; }
+/* Direct links and repeat clicks must leave the heading below the sticky navigation. */
+main > section { margin-top: 34px; scroll-margin-top: 140px; }
 main > section:not(#overview) { margin-top: 44px; }
 main > section:not(#overview) h2 { font-size: 30px; margin-bottom: 22px; }
 main .wrap { width: 100%; }
