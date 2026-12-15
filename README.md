@@ -33,6 +33,8 @@ python -m unittest discover -s tests
 
 ## 目录与历史维护
 
+目录中带有 `data-cloudsdale` 的清单保留逐站巡检所需的名称与地址。概览先按单站匹配搜索、筛选和计数，再把命中的折叠站点合并为一行，列出各状态数量。故障记录保留时间和恢复情况，使用“已折叠站点”代替名称。完整入口见 [Cloudsdale 站点目录](https://cloudsdale.hachile.org/sites/)。折叠只影响展示，公开的监测数据仍按站点记录。
+
 站点目录、宗旨、更新日志的来源是 [Site 仓库](https://github.com/GPDdev/site.hachile.org)。每次发布会读取该仓库的最新内容，在状态页目录中同时列出 Site 自身，再从目录提取巡检目标。新增公开站点时，在来源目录添加入口即可。可使用 Node.js 22 在本地预览同步后的页面。
 
 ```sh

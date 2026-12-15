@@ -3,8 +3,10 @@
 const byId = id => document.getElementById(id);
 const catalog = [...document.querySelectorAll(".branch-sites .site-link")].map(link => ({
   name: link.querySelector(".site-name").firstChild.textContent.trim(),
-  url: link.href
+  url: link.href,
+  folded: Boolean(link.closest("[data-cloudsdale]"))
 }));
+const foldedUrls = new Set(catalog.filter(site => site.folded).map(site => site.url));
 const formatTime = new Intl.DateTimeFormat("zh-CN", {
   timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
   hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
@@ -111,6 +113,22 @@ function showHistory(site) {
   list.scrollTop = 0;
 }
 
+// Filter and count individual monitoring targets before grouping their presentation.
+function renderFolded(body, matches) {
+  const cell = body.insertRow().insertCell();
+  cell.colSpan = 5;
+  const summary = element("div", "", "folded-summary");
+  summary.append(element("strong", `${matches.length} 个站点已折叠`));
+  for (const key of ["down", "unknown", "up"]) {
+    const count = matches.filter(site => site.status === key).length;
+    if (count) summary.append(signal(`${count} 个${statusLabels[key]}`, key));
+  }
+  const link = element("a", "前往 Cloudsdale 查看");
+  link.href = "https://cloudsdale.hachile.org/sites/";
+  summary.append(link);
+  cell.append(summary);
+}
+
 function renderRows() {
   const filter = byId('site-filter').value;
   const search = byId('site-search').value.trim().toLowerCase();
@@ -119,7 +137,12 @@ function renderRows() {
   byId('result-count').textContent = visible.length;
   const body = byId('check-list');
   body.replaceChildren();
+  const folded = visible.filter(site => site.folded);
   for (const site of visible) {
+    if (site.folded) {
+      if (site === folded[0]) renderFolded(body, folded);
+      continue;
+    }
     const row = body.insertRow();
     const link = element('a', '', 'check-site');
     link.href = site.url;
@@ -207,7 +230,8 @@ function incidentList(incidents) {
   for (const incident of incidents) {
     const item = element("li", "", "incident-item");
     const heading = element("div", "", "incident-head");
-    heading.append(element("strong", incident.name, "incident-name"));
+    const folded = foldedUrls.has(incident.url);
+    heading.append(element("strong", folded ? "已折叠站点" : incident.name, "incident-name"));
     const resolved = validDate(incident.resolvedAt);
     heading.append(signal(resolved ? "已恢复" : "尚无恢复记录", resolved ? "up" : "down"));
     const times = element("p", "", "incident-times");
@@ -220,7 +244,7 @@ function incidentList(incidents) {
       times.append(ended);
     }
     item.append(heading, times);
-    if (incident.detail) item.append(element("p", incident.detail, "incident-detail"));
+    if (!folded && incident.detail) item.append(element("p", incident.detail, "incident-detail"));
     list.append(item);
   }
   return list;
