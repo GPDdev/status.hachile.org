@@ -12,6 +12,31 @@ spec.loader.exec_module(monitor)
 class MonitorTest(unittest.TestCase):
     site = {"name": "Home", "url": "https://home.hachile.org/"}
 
+    def test_hidden_targets_keep_full_monitoring_but_publish_only_counts(self):
+        html = ('<a class="site-link" href="https://home.hachile.org/">Home</a>'
+                '<li data-hidden-count="1">已隐藏 1 个站点</li>')
+        hidden = monitor.hidden_targets({"other": "Other"})
+        directory = monitor.read_directory(html, hidden)
+        self.assertEqual(len(directory), 2)
+        sites = [dict(directory[0], status="up", checkedAt="t1"),
+                 dict(directory[1], status="down", detail="HTTP 503", checkedAt="t1")]
+        full = monitor.make_snapshot({"schemaVersion": 1, "incidents": []}, sites, "t1")
+        public = monitor.public_snapshot(full, hidden)
+        self.assertEqual(public["totalSites"], 2)
+        self.assertEqual(public["hiddenCounts"], {"up": 0, "down": 1})
+        self.assertEqual(public["sites"], [sites[0]])
+        self.assertEqual(public["incidents"], [])
+        self.assertNotIn("other.hachile.org", str(public))
+        recovered = monitor.make_snapshot(full, [sites[0], dict(sites[1], status="up", checkedAt="t2")], "t2")
+        self.assertEqual(recovered["incidents"][0]["resolvedAt"], "t2")
+        self.assertNotIn("other.hachile.org", str(monitor.public_snapshot(recovered, hidden)))
+        with self.assertRaises(ValueError):
+            monitor.read_directory(html, {})
+        with self.assertRaises(ValueError):
+            monitor.read_directory(html, monitor.hidden_targets({"home": "Home"}))
+        with self.assertRaises(ValueError):
+            monitor.hidden_targets({"unlisted.example.com": "Unexpected"})
+
     def test_directory_uses_entries_not_other_navigation_or_decorative_names(self):
         html = """
           <a href="https://other.example/">Project credits</a>

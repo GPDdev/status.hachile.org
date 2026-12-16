@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 import socket
 import ssl
 import tempfile
@@ -21,6 +22,7 @@ class Directory(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.sites = []
+        self.hidden_count = 0
         self.urls = set()
         self.link = None
         self.label_depth = 0
@@ -28,6 +30,8 @@ class Directory(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
+        if tag == "li" and "data-hidden-count" in attrs:
+            self.hidden_count += int(attrs["data-hidden-count"])
         classes = (attrs.get("class") or "").split()
         if tag == "a" and "site-link" in classes:
             self.link = (attrs.get("href") or "").strip()
@@ -65,13 +69,44 @@ class Directory(HTMLParser):
             self.label_depth = 0
 
 
-def read_directory(html):
+def read_directory(html, hidden=None):
     directory = Directory()
     directory.feed(html)
     directory.close()
     if not directory.sites:
         raise ValueError("The directory contains no site links")
+    if hidden is not None:
+        if directory.hidden_count != len(hidden):
+            raise ValueError("Hidden count does not match the monitoring list")
+        for url, name in hidden.items():
+            if url in directory.urls:
+                raise ValueError("A hidden monitoring target is still listed")
+            directory.sites.append({"name": name, "url": url})
     return directory.sites
+
+
+def hidden_targets(hosts):
+    if not isinstance(hosts, dict) or any(not re.fullmatch(r"[a-z0-9][a-z0-9-]*", host) for host in hosts):
+        raise ValueError("Expected Hachile subdomain labels")
+    return {f"https://{host}.hachile.org/": name for host, name in hosts.items()}
+
+
+def public_snapshot(snapshot, hidden):
+    """Keep full samples for subsequent checks, publish only counts for hidden sites."""
+    public = [site for site in snapshot["sites"] if site["url"] not in hidden]
+    counts = {"up": 0, "down": 0}
+    for site in snapshot["sites"]:
+        if site["url"] in hidden:
+            counts[site["status"]] += 1
+    if sum(counts.values()) != len(hidden):
+        raise ValueError("Incomplete hidden site check")
+    return {
+        **snapshot,
+        "totalSites": len(snapshot["sites"]),
+        "hiddenCounts": counts,
+        "sites": public,
+        "incidents": [event for event in snapshot["incidents"] if event["url"] not in hidden],
+    }
 
 
 def timestamp():
@@ -142,19 +177,25 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--directory", type=Path, default=Path("index.html"))
     parser.add_argument("--output", type=Path, default=Path("data/status.json"))
+    parser.add_argument("--hidden-sites", type=Path, help="Site monitoring list for hidden directory entries")
+    parser.add_argument("--full-output", type=Path, help="Retain all results outside the Pages bundle")
     parser.add_argument("--previous", type=Path, help="Required to exist if supplied")
     args = parser.parse_args()
     previous = {"schemaVersion": 1, "incidents": []}
     if args.previous is not None:
         previous = json.loads(args.previous.read_text(encoding="utf-8"))
-    directory = read_directory(args.directory.read_text(encoding="utf-8"))
+    hidden = hidden_targets(json.loads(args.hidden_sites.read_text(encoding="utf-8"))) if args.hidden_sites else {}
+    directory = read_directory(args.directory.read_text(encoding="utf-8"), hidden)
     with ThreadPoolExecutor(max_workers=6) as pool:
         results = list(pool.map(check_site, directory))
     snapshot = make_snapshot(previous, results, timestamp())
+    published = public_snapshot(snapshot, hidden)
+    if args.full_output:
+        args.full_output.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", delete=False,
                                      dir=args.output.parent) as temporary:
-        json.dump(snapshot, temporary, ensure_ascii=False, indent=2)
+        json.dump(published, temporary, ensure_ascii=False, indent=2)
         temporary.write("\n")
     os.replace(temporary.name, args.output)
     count_up = sum(item["status"] == "up" for item in results)

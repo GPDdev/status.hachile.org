@@ -16,6 +16,11 @@ def snapshot(second, **statuses):
 
 
 class CheckHistoryTest(unittest.TestCase):
+    def test_public_history_excludes_unlisted_urls_in_earlier_checks(self):
+        a, b = "https://a.hachile.org/", "https://b.hachile.org/"
+        history = compact_history([snapshot(1, **{a: "up", b: "down"})], {a})
+        self.assertEqual(history["checks"][0]["results"], {a: "up"})
+
     def test_oldest_first_real_observations_only(self):
         a, b = "https://a.hachile.org/", "https://b.hachile.org/"
         older = snapshot(7, **{a: "down", b: "unknown"})

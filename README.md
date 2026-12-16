@@ -22,18 +22,18 @@ GitHub Actions 计划每 15 分钟巡检一次，实际执行时间取决于任�
 python -m http.server 8000
 ```
 
-打开 [本地页面](http://localhost:8000/)。执行一次实际巡检并刷新页面，可看到当前网络的探测结果。
+打开 [本地页面](http://localhost:8000/)。将 Site 仓库放在同级目录，执行一次实际巡检并刷新页面，可看到当前网络的探测结果。
 
 ```sh
-python scripts/check_sites.py --directory index.html --output data/status.json
+python scripts/check_sites.py --directory index.html --hidden-sites ../site.hachile.org/_data/hidden-sites.json --output data/status.json --full-output .monitor-local.json
 python -m unittest discover -s tests
 ```
 
-第二次及以后的本地巡检带上 `--previous data/status.json` 即可沿用已有记录。生产巡检从独立的 `monitor-data` 分支加载历史。要立即在生产节点复查，在 [Actions](https://github.com/GPDdev/status.hachile.org/actions/workflows/status.yml) 选择 **Run workflow**。
+第二次及以后的本地巡检带上 `--previous .monitor-local.json` 即可沿用已有记录。生产巡检从独立的 `monitor-data` 分支加载历史。要立即在生产节点复查，在 [Actions](https://github.com/GPDdev/status.hachile.org/actions/workflows/status.yml) 选择 **Run workflow**。
 
 ## 目录与历史维护
 
-目录中带有 `data-cloudsdale` 的清单保留逐站巡检所需的名称与地址。概览先按单站匹配搜索、筛选和计数，再把命中的折叠站点合并为一行，列出各状态数量。故障记录保留时间和恢复情况，使用“已折叠站点”代替名称。完整入口见 [Cloudsdale 站点目录](https://cloudsdale.hachile.org/sites/)。折叠只影响展示，公开的监测数据仍按站点记录。
+目录在对应位置仅标明隐藏数量。监测程序从 Site 的 `_data/hidden-sites.json` 读取额外巡检目标，并检查清单与目录中的隐藏数量是否一致。隐藏项计入总数和状态统计，名称与域名不参与搜索。Pages 发布的快照和历史记录省略这些站点的明细，公开 Git 仓库及 `monitor-data` 分支仍保留逐站数据。
 
 站点目录、宗旨、更新日志的来源是 [Site 仓库](https://github.com/GPDdev/site.hachile.org)。每次发布会读取该仓库的最新内容，在状态页目录中同时列出 Site 自身，再从目录提取巡检目标。新增公开站点时，在来源目录添加入口即可。可使用 Node.js 22 在本地预览同步后的页面。
 
@@ -51,7 +51,9 @@ node scripts/sync-showcase.mjs ../site.hachile.org/index.html
 | --- | --- |
 | `schemaVersion` | 当前格式版本为 1 |
 | `checkedAt` | 本轮检查完成时间，空快照为 null |
-| `sites` | 各站名称、URL、状态、检查时间、HTTP 状态码和异常说明 |
+| `totalSites` | 巡检总数，包含隐藏站点 |
+| `hiddenCounts` | 隐藏站点的 `up` 和 `down` 数量 |
+| `sites` | 公开展示的站点名称、URL、状态、检查时间、HTTP 状态码和异常说明 |
 | `incidents` | 故障站点、首次发现时间、恢复时间和原因，恢复时间为空表示尚未观测到恢复 |
 
 [data/history.json](https://status.hachile.org/data/history.json) 的 `checks` 数组按时间从早到晚排列。每项包含检查完成时间 `checkedAt` 和按网址索引的 `results`，取值为 `up` 或 `down`。部署时，`scripts/check_history.py` 从 `monitor-data` 最近 24 次提交导出历史。首次部署或历史不可用时，页面仍会展示最新快照。

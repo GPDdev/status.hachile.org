@@ -3,10 +3,11 @@
 const byId = id => document.getElementById(id);
 const catalog = [...document.querySelectorAll(".branch-sites .site-link")].map(link => ({
   name: link.querySelector(".site-name").firstChild.textContent.trim(),
-  url: link.href,
-  folded: Boolean(link.closest("[data-cloudsdale]"))
+  url: link.href
 }));
-const foldedUrls = new Set(catalog.filter(site => site.folded).map(site => site.url));
+const publicUrls = new Set(catalog.map(site => site.url));
+const hiddenTotal = [...document.querySelectorAll(".branch-sites [data-hidden-count]")]
+  .reduce((sum, item) => sum + Number(item.dataset.hiddenCount), 0);
 const formatTime = new Intl.DateTimeFormat("zh-CN", {
   timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
   hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
@@ -113,20 +114,12 @@ function showHistory(site) {
   list.scrollTop = 0;
 }
 
-// Filter and count individual monitoring targets before grouping their presentation.
-function renderFolded(body, matches) {
-  const cell = body.insertRow().insertCell();
-  cell.colSpan = 5;
-  const summary = element("div", "", "folded-summary");
-  summary.append(element("strong", `${matches.length} 个站点已折叠`));
-  for (const key of ["down", "unknown", "up"]) {
-    const count = matches.filter(site => site.status === key).length;
-    if (count) summary.append(signal(`${count} 个${statusLabels[key]}`, key));
-  }
-  const link = element("a", "前往 Cloudsdale 查看");
-  link.href = "https://cloudsdale.hachile.org/sites/";
-  summary.append(link);
-  cell.append(summary);
+// The browser only receives totals for unlisted sites. A text search must
+// never confirm whether a particular unlisted name or domain exists.
+function hiddenCounts() {
+  const { up = 0, down = 0 } = snapshot?.hiddenCounts || {};
+  if (up + down !== hiddenTotal) return { up: 0, down: 0, unknown: hiddenTotal };
+  return { up, down, unknown: 0 };
 }
 
 function renderRows() {
@@ -134,15 +127,11 @@ function renderRows() {
   const search = byId('site-search').value.trim().toLowerCase();
   const visible = rows.filter(site => (filter === 'all' || site.status === filter) &&
     (site.name.toLowerCase().includes(search) || site.url.toLowerCase().includes(search)));
-  byId('result-count').textContent = visible.length;
+  const hidden = search ? 0 : filter === 'all' ? hiddenTotal : hiddenCounts()[filter];
+  byId('result-count').textContent = visible.length + hidden;
   const body = byId('check-list');
   body.replaceChildren();
-  const folded = visible.filter(site => site.folded);
   for (const site of visible) {
-    if (site.folded) {
-      if (site === folded[0]) renderFolded(body, folded);
-      continue;
-    }
     const row = body.insertRow();
     const link = element('a', '', 'check-site');
     link.href = site.url;
@@ -173,7 +162,11 @@ function renderRows() {
     visit.append(document.querySelector('.portal-link .icon').cloneNode(true));
     row.insertCell().append(visit);
   }
-  if (!visible.length) {
+  if (hidden) {
+    const cell = body.insertRow().insertCell();
+    cell.colSpan = 5;
+    cell.textContent = `已隐藏 ${hidden} 个站点`;
+  } else if (!visible.length) {
     const cell = body.insertRow().insertCell();
     cell.colSpan = 5;
     cell.textContent = search ? '找不到匹配的站点。' : '当前没有符合筛选条件的站点。';
@@ -190,7 +183,7 @@ function setFilter(value) {
 }
 
 function renderSummary(error) {
-  const counts = { up: 0, down: 0, unknown: 0 };
+  const counts = hiddenCounts();
   for (const site of rows) counts[site.status]++;
   for (const [key, count] of Object.entries(counts)) byId(key + "-count").textContent = count;
   const hasSample = validDate(snapshot?.checkedAt);
@@ -230,8 +223,7 @@ function incidentList(incidents) {
   for (const incident of incidents) {
     const item = element("li", "", "incident-item");
     const heading = element("div", "", "incident-head");
-    const folded = foldedUrls.has(incident.url);
-    heading.append(element("strong", folded ? "已折叠站点" : incident.name, "incident-name"));
+    heading.append(element("strong", incident.name, "incident-name"));
     const resolved = validDate(incident.resolvedAt);
     heading.append(signal(resolved ? "已恢复" : "尚无恢复记录", resolved ? "up" : "down"));
     const times = element("p", "", "incident-times");
@@ -244,7 +236,7 @@ function incidentList(incidents) {
       times.append(ended);
     }
     item.append(heading, times);
-    if (!folded && incident.detail) item.append(element("p", incident.detail, "incident-detail"));
+    if (incident.detail) item.append(element("p", incident.detail, "incident-detail"));
     list.append(item);
   }
   return list;
@@ -253,14 +245,16 @@ function incidentList(incidents) {
 function renderIncidents(error) {
   const log = byId("incident-log");
   const wasOpen = log.querySelector("details")?.open ?? true;
-  const items = [...(snapshot?.incidents || [])].sort((a, b) =>
+  const items = (snapshot?.incidents || []).filter(item => publicUrls.has(item.url)).sort((a, b) =>
     Date.parse(b.resolvedAt || b.startedAt) - Date.parse(a.resolvedAt || a.startedAt)
   );
   const open = items.filter(item => !item.resolvedAt);
   const closed = items.filter(item => item.resolvedAt);
   const content = document.createDocumentFragment();
+  const hiddenDown = hiddenCounts().down;
+  if (hiddenDown) content.append(element("p", `已隐藏 ${hiddenDown} 个站点的故障记录`, "data-note"));
   if (open.length) content.append(incidentList(open));
-  else {
+  else if (!hiddenDown) {
     let message = "当前没有未恢复的故障。";
     if (!snapshot?.checkedAt) message = error ? "暂时无法读取故障记录。" : "首次检查完成后会在这里记录故障。";
     else if (!items.length) message = "监测开始以来尚无故障记录。";

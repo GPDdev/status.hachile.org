@@ -60,8 +60,8 @@ jobs:
             git worktree add --detach .monitor-state HEAD
             git -C .monitor-state switch --orphan monitor-data
           fi
-          python3 scripts/check_sites.py --directory index.html --output data/status.json "${previous[@]}"
-          cp data/status.json .monitor-state/status.json
+          python3 scripts/check_sites.py --directory index.html --output data/status.json \
+            --hidden-sites .source-site/_data/hidden-sites.json --full-output .monitor-state/status.json "${previous[@]}"
           git -C .monitor-state add -- status.json
           if ! git -C .monitor-state diff --cached --quiet; then
             git -C .monitor-state -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Record site availability'
@@ -72,7 +72,7 @@ jobs:
         continue-on-error: true
         run: |
           git fetch --depth=24 origin refs/heads/monitor-data
-          python3 scripts/check_history.py --repo .monitor-state --output data/history.json
+          python3 scripts/check_history.py --repo .monitor-state --output data/history.json --public-status data/status.json
 
       - name: Configure Pages
         uses: actions/configure-pages@v5

@@ -10,7 +10,7 @@ from pathlib import Path
 MAX_CHECKS = 24
 
 
-def compact_history(snapshots):
+def compact_history(snapshots, public_urls=None):
     by_time = {}
     for snapshot in snapshots:
         checked_at = snapshot["checkedAt"]
@@ -23,6 +23,7 @@ def compact_history(snapshots):
             site["url"]: site["status"]
             for site in snapshot["sites"]
             if site["status"] in {"up", "down"} and site.get("checkedAt")
+            and (public_urls is None or site["url"] in public_urls)
         }
         by_time[instant] = {"checkedAt": checked_at, "results": results}
     return {"checks": [by_time[t] for t in sorted(by_time)[-MAX_CHECKS:]]}
@@ -41,8 +42,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--public-status", type=Path, help="Include only sites in the published snapshot")
     args = parser.parse_args()
-    history = compact_history(snapshots_in_git(args.repo))
+    public_urls = None
+    if args.public_status:
+        snapshot = json.loads(args.public_status.read_text(encoding="utf-8"))
+        public_urls = {site["url"] for site in snapshot["sites"]}
+    history = compact_history(snapshots_in_git(args.repo), public_urls)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     temporary = args.output.with_suffix(".tmp")
     temporary.write_text(json.dumps(history, ensure_ascii=False, separators=(",", ":")) + "\n",
