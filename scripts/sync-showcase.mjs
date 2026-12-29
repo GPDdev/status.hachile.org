@@ -1,11 +1,15 @@
 import { readFile, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 
 // The Site repository owns these three sections. Keep the status dashboard and
 // the rest of this page in this repository so a directory refresh cannot replace them.
 const pagePath = new URL('../index.html', import.meta.url);
 const sourcePath = process.argv[2];
 if (!sourcePath) throw new Error('Usage: node scripts/sync-showcase.mjs <site-index.html>');
-const source = await readFile(sourcePath, 'utf8');
+// The current workflow also supports Site revisions from before the exhibition.
+const data = join(dirname(sourcePath), '_data', 'showcase.html');
+const source = await readFile(existsSync(data) ? data : sourcePath, 'utf8');
 let page = await readFile(pagePath, 'utf8');
 
 function sectionRange(html, id) {
@@ -29,7 +33,7 @@ function statusDirectory(original) {
   }
   let directory = original;
   if (!links.some(link => link[1] === 'https://site.hachile.org/')) {
-    const entry = '          <li><a class="site-link" href="https://site.hachile.org/"><span class="site-name">The Hachile Project<span class="site-arrow" aria-hidden="true">↗</span></span><span class="site-description">浏览站群目录、阅读 Hachile 的宗旨，查阅历次更新。</span><span class="site-domain">site.hachile.org</span></a></li>';
+    const entry = '          <li><a class="site-link" href="https://site.hachile.org/"><span class="site-name">The Hachile Project<span class="site-arrow" aria-hidden="true">↗</span></span><span class="site-description">跟着橘猫从清晨逛到午夜，在七幅插画里探访 Hachile 的个人网站。</span><span class="site-domain">site.hachile.org</span></a></li>';
     const [start, end] = sectionRange(directory, 'branch-work');
     const branch = directory.slice(start, end);
     if (!branch.includes('</ul>')) throw new Error('Missing project list');
@@ -42,7 +46,7 @@ function statusDirectory(original) {
     .replace(/<header class="section-heading">[\s\S]*?<\/header>/,
       `<h2 id="directory-title">站点目录</h2>\n      <nav class="category-links" aria-label="站点分类">${nav}</nav>`)
     .replace(/<header class="branch-heading">[\s\S]*?(<h3[^>]*>.*?<\/h3>)[\s\S]*?<\/header>/g, '$1')
-    .replace(/<p class="directory-note">[\s\S]*?<\/p>/, '<p class="directory-note">目录来源于 <a href="https://site.hachile.org/">The Hachile Project</a></p>');
+    .replace(/<p class="directory-note">[\s\S]*?<\/p>/, '<p class="directory-note"><a href="https://site.hachile.org/">去看 Hachile 漫游记 ↗</a></p>');
 }
 
 // Import the original writing and links, with the status page's own navigation.

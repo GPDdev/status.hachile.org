@@ -35,10 +35,10 @@ python -m unittest discover -s tests
 
 目录在对应位置仅标明隐藏数量。监测程序从 Site 的 `_data/hidden-sites.json` 读取额外巡检目标，并检查清单与目录中的隐藏数量是否一致。隐藏项计入总数和状态统计，名称与域名不参与搜索。Pages 发布的快照和历史记录省略这些站点的明细，公开 Git 仓库及 `monitor-data` 分支仍保留逐站数据。
 
-站点目录、宗旨、更新日志的来源是 [Site 仓库](https://github.com/GPDdev/site.hachile.org)。每次发布会读取该仓库的最新内容，在状态页目录中同时列出 Site 自身，再从目录提取巡检目标。新增公开站点时，在来源目录添加入口即可。可使用 Node.js 22 在本地预览同步后的页面。
+站点目录、宗旨和更新日志来自 [Site 仓库](https://github.com/GPDdev/site.hachile.org) 的 `_data/showcase.html`。同步脚本也兼容旧版本的首页数据。Status 在 [站点目录](https://status.hachile.org/#directory) 展示完整清单，像素桌面和终端从这里读取公开入口。每次发布会读取该仓库的最新内容，在状态页目录中同时列出 Site 自身，再从目录提取巡检目标。新增公开站点时，在来源目录添加入口即可。可使用 Node.js 22 在本地预览同步后的页面。
 
 ```sh
-node scripts/sync-showcase.mjs ../site.hachile.org/index.html
+node scripts/sync-showcase.mjs ../site.hachile.org/_data/showcase.html
 ```
 
 每轮快照和故障记录写入 `monitor-data` 分支，GitHub Pages 发布本轮页面与 JSON。定时任务和手动任务共用部署队列。监测任务本身失败时，线上保留上次已发布的结果。站点目录或故障展示有问题，可以在 [Issues](https://github.com/GPDdev/status.hachile.org/issues) 提交对应网址与观测时间。
